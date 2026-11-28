@@ -2,7 +2,7 @@
 
 Evaluation of multi-intersection coordinated traffic control comparing **Fixed-Time Control**, **Independent Adaptive Control**, and **Coordinated Control** (Green-Wave Progression + Spillback Gating).
 
-![Network Coordination Comparison](network_coordination_comparison.png)
+![Network Coordination Comparison](charts/network_coordination_comparison.png)
 
 ## 1. Coordinated Control Architecture
 

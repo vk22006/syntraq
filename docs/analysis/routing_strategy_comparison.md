@@ -2,7 +2,7 @@
 
 Comparative evaluation between **Static Routing** (distance-only shortest path) and **Traffic-Aware Routing** (dynamic multi-objective edge weighting based on distance, queue accumulation, and predicted delay).
 
-![Routing Comparison](routing_strategy_comparison.png)
+![Routing Comparison](charts/routing_strategy_comparison.png)
 
 ## 1. Route Cost Formulation
 

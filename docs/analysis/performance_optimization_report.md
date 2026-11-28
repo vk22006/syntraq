@@ -103,7 +103,7 @@ Baseline profiling exposed six concrete bottlenecks:
 - **W3 (12×12, 1200v) Working Set RSS**: `13.9 MB` → **`11.4 MB`** (`-2.5 MB` from reusable dense buffers)
 - **Overall Peak RSS (with live ONNX Runtime sessions loaded)**: `35.42 MB`
 
-![Before vs After Performance Dashboard](performance_optimization_benchmark.png)
+![Before vs After Performance Dashboard](charts/performance_optimization_benchmark.png)
 
 ---
 

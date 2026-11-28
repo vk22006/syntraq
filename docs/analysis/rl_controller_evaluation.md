@@ -9,7 +9,7 @@ To avoid premature claims of superiority based on isolated cherry-picked runs, t
 2. **Adaptive Heuristic**: Queue-responsive deterministic controller with early gap-out, demand extension, and starvation prevention.
 3. **Trained DQN Policy**: Deep Q-Network evaluating 12-dimensional normalized traffic observations.
 
-![Three-Way Controller Comparison](controller_three_way_comparison.png)
+![Three-Way Controller Comparison](charts/controller_three_way_comparison.png)
 
 ---
 

@@ -91,5 +91,4 @@ Diagnostic visualizations have been exported to `data/experiments/charts/predict
 
 - **Model Bundle**: `models/best_traffic_predictor.joblib`
 - **Structured Metrics**: `models/evaluation_metrics.json`
-- **Visualization**: `data/experiments/charts/prediction_vs_actual.png`
 - **Random Seed**: Fixed at `42`

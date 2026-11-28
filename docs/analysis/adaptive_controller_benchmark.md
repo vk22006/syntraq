@@ -3,7 +3,7 @@
 ## Overview
 This report presents empirical performance comparisons between the baseline **Fixed-Time Controller** and the deterministic **Adaptive Controller** across four traffic demand regimes (`Low`, `Medium`, `High`, `Rush Hour`) evaluated across multiple identical random seeds.
 
-![Controller Comparison Dashboard](../data/experiments/charts/controller_comparison_dashboard.png)
+![Controller Comparison Dashboard](../../data/experiments/charts/controller_comparison_dashboard.png)
 
 ## Evaluation Metrics Summary Table
 

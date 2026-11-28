@@ -33,4 +33,4 @@ We compare three distinct operational strategies:
 
 ## Visual Comparison Dashboard
 
-![Emergency Priority Corridor Comparison](emergency_priority_comparison.png)
+![Emergency Priority Corridor Comparison](charts/emergency_priority_comparison.png)

@@ -100,7 +100,7 @@ Our comparative benchmark yields four decisive conclusions in favor of **keeping
 
 ## 5. Visual Diagnostics
 
-![PyTorch MLP Diagnostics](mlp_training_and_evaluation.png)
+![PyTorch MLP Diagnostics](charts/mlp_training_and_evaluation.png)
 
 The four-panel diagnostic visualization demonstrates:
 1. **Panel A (Training Dynamics)**: Monotonic reduction in training MSE with stable validation loss plateauing around epoch 15, showing no destructive overfitting.

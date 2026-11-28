@@ -1,4 +1,4 @@
-# SyntraQ — AI-Driven Urban Traffic Simulation & Optimization Engine
+# SyntraQ : AI-Driven Urban Traffic Simulation & Optimization Engine
 
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus)](https://en.cppreference.com/w/cpp/20)
 [![CMake + Ninja](https://img.shields.io/badge/Build-CMake%20%2B%20Ninja-064F8C?logo=cmake)](CMakeLists.txt)
