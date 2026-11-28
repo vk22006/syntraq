@@ -146,67 +146,72 @@ target_compile_options(rlimgui PRIVATE
 set(ONNXRUNTIME_DIR "${CMAKE_SOURCE_DIR}/external/onnxruntime"
     CACHE PATH "Path to the pre-built ONNX Runtime SDK")
 
-if(NOT EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
-    message(STATUS "ONNX Runtime SDK not found locally at ${ONNXRUNTIME_DIR}. Fetching prebuilt release binaries...")
-    if(WIN32)
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
-            set(ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v1.20.0/onnxruntime-win-arm64-1.20.0.zip")
-        else()
-            set(ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v1.20.0/onnxruntime-win-x64-1.20.0.zip")
-        endif()
-    elseif(APPLE)
-        set(ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v1.20.0/onnxruntime-osx-arm64-1.20.0.tgz")
-    else()
-        set(ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v1.20.0/onnxruntime-linux-x64-1.20.0.tgz")
-    endif()
-
+if(NOT EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h"
+   AND NOT EXISTS "${ONNXRUNTIME_DIR}/build/native/include/onnxruntime_cxx_api.h")
+    message(STATUS "ONNX Runtime SDK not found locally at ${ONNXRUNTIME_DIR}. Fetching NuGet package...")
     include(FetchContent)
     FetchContent_Declare(
         onnxruntime_sdk
-        URL ${ORT_URL}
+        URL "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.31.0"
+        DOWNLOAD_NAME "Microsoft.ML.OnnxRuntime.1.31.0.zip"
     )
     FetchContent_MakeAvailable(onnxruntime_sdk)
-    if(EXISTS "${onnxruntime_sdk_SOURCE_DIR}/include/onnxruntime_cxx_api.h")
-        set(ONNXRUNTIME_DIR "${onnxruntime_sdk_SOURCE_DIR}")
-    else()
-        file(GLOB ORT_SUBDIR "${onnxruntime_sdk_SOURCE_DIR}/onnxruntime-*")
-        if(ORT_SUBDIR AND EXISTS "${ORT_SUBDIR}/include/onnxruntime_cxx_api.h")
-            set(ONNXRUNTIME_DIR "${ORT_SUBDIR}")
-        else()
-            set(ONNXRUNTIME_DIR "${onnxruntime_sdk_SOURCE_DIR}")
-        endif()
-    endif()
+    set(ONNXRUNTIME_DIR "${onnxruntime_sdk_SOURCE_DIR}")
+endif()
+
+if(EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
+    set(ORT_INCLUDE_DIR "${ONNXRUNTIME_DIR}/include")
+elseif(EXISTS "${ONNXRUNTIME_DIR}/build/native/include/onnxruntime_cxx_api.h")
+    set(ORT_INCLUDE_DIR "${ONNXRUNTIME_DIR}/build/native/include")
+else()
+    message(FATAL_ERROR "Could not locate onnxruntime_cxx_api.h under ${ONNXRUNTIME_DIR}")
 endif()
 
 if(WIN32)
-    set(ORT_DLL "${ONNXRUNTIME_DIR}/lib/onnxruntime.dll")
+    if(EXISTS "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib")
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/lib")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/win-arm64/native")
+    else()
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/win-x64/native")
+    endif()
+    set(ORT_DLL "${ORT_LIB_DIR}/onnxruntime.dll")
     if(NOT EXISTS "${ORT_DLL}" AND EXISTS "${ONNXRUNTIME_DIR}/bin/onnxruntime.dll")
         set(ORT_DLL "${ONNXRUNTIME_DIR}/bin/onnxruntime.dll")
     endif()
     add_library(onnxruntime SHARED IMPORTED GLOBAL)
     set_target_properties(onnxruntime PROPERTIES
-        IMPORTED_IMPLIB   "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib"
+        IMPORTED_IMPLIB   "${ORT_LIB_DIR}/onnxruntime.lib"
         IMPORTED_LOCATION "${ORT_DLL}"
-        INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
-        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
+        INTERFACE_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
+        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
     )
     if(EXISTS "${ORT_DLL}")
         file(COPY "${ORT_DLL}" DESTINATION "${CMAKE_BINARY_DIR}/bin")
     endif()
 else()
-    file(GLOB ORT_SO_FILES "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so*")
-    find_file(ORT_SO_FILE NAMES libonnxruntime.so PATHS "${ONNXRUNTIME_DIR}/lib" NO_DEFAULT_PATH)
+    if(EXISTS "${ONNXRUNTIME_DIR}/lib")
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/lib")
+    elseif(APPLE)
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/osx-arm64/native")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/linux-arm64/native")
+    else()
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/linux-x64/native")
+    endif()
+    file(GLOB ORT_SO_FILES "${ORT_LIB_DIR}/libonnxruntime.so*" "${ORT_LIB_DIR}/libonnxruntime*.dylib")
+    find_file(ORT_SO_FILE NAMES libonnxruntime.so libonnxruntime.dylib PATHS "${ORT_LIB_DIR}" NO_DEFAULT_PATH)
     if(NOT ORT_SO_FILE AND ORT_SO_FILES)
         list(GET ORT_SO_FILES 0 ORT_SO_FILE)
     endif()
     add_library(onnxruntime SHARED IMPORTED GLOBAL)
     set_target_properties(onnxruntime PROPERTIES
         IMPORTED_LOCATION "${ORT_SO_FILE}"
-        INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
-        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
+        INTERFACE_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
+        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
     )
     target_link_libraries(onnxruntime INTERFACE pthread dl)
-    if(EXISTS "${ONNXRUNTIME_DIR}/lib")
+    if(ORT_SO_FILES)
         file(COPY ${ORT_SO_FILES} DESTINATION "${CMAKE_BINARY_DIR}/lib")
         file(COPY ${ORT_SO_FILES} DESTINATION "${CMAKE_BINARY_DIR}/bin")
     endif()
