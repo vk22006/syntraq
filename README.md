@@ -8,13 +8,17 @@
 [![Tests](https://img.shields.io/badge/Tests-241%20C%2B%2B%20%2B%206%20Python-brightgreen)](tests/CMakeLists.txt)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-> **[Live Demo](#-live-demo)** · **[Technical Documentation](docs/technical_documentation.md)** · **[Installation](#-installation)** · **[Benchmarks](#-benchmark-results)** · **[Experiments](#-experiment-results)** · **[Roadmap](#-roadmap)**
-
 **What SyntraQ Is:** A deterministic, headless-capable **C++20** urban traffic simulation and optimization engine with **Raylib 6.0 + Dear ImGui** real-time visualization, **PyTorch** ML/RL training pipelines, and native **ONNX Runtime** C++ inference.
+
+![SyntraQ Live Simulation Demo](docs/syntraq_demo.gif)
 
 **Why It Is Interesting:** Real urban corridors involve tightly coupled feedback loops—signal phase switches cause platoon shockwaves, queue spillbacks block upstream junctions, static GPS routes pile vehicles into bottlenecks, and emergency vehicles stall at red lights. SyntraQ unifies classical traffic engineering (`FixedTime`, queue-actuated `Adaptive`, coordinated green waves), Double DQN reinforcement learning, dynamic traffic-aware routing, and emergency priority corridors inside one reproducible multi-seed testbed executing at millions of vehicle-updates per second.
 
 **Technologies Used:** `C++20` · `CMake + Ninja` · `Raylib 6.0` · `Dear ImGui` · `PyTorch` · `Gymnasium (ctypes C ABI)` · `ONNX Runtime (C++ API)` · `GoogleTest` · `Pandas / SciPy / Matplotlib` · `GitHub Actions (ASan + UBSan)`
+
+| Standard UI Layout (`1600×900`) | World-Space Visual Debugging Overlays |
+| :---: | :---: |
+| ![Interactive Layout](docs/layout_1600x900.png) | ![Visual Debugging Overlays](docs/ui_debug_overlays.png) |
 
 **Key Measurable Results:**
 - **Engine Speed:** **`5.13M vehicles/s`** (`13.33 µs/tick` on 4×3 Rush Hour; **`4.29×–7.77×`** faster after profiling) and **`0.47 µs/agent`** batched `[N, 12]` ONNX RL inference (**`36.3×`** speedup).
@@ -27,18 +31,6 @@
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
 .\build\bin\syntraq.exe --scenario emergency --controller coordinated --routing traffic-aware
 ```
-
----
-
-## Live Demo
-
-Real-time capture of `syntraq.exe` running the **Emergency Priority + Coordinated Signal + Traffic-Aware Routing** scenario (`1600×900` UI downscaled for README playback):
-
-![SyntraQ Live Simulation Demo](docs/syntraq_demo.gif)
-
-| Standard UI Layout (`1600×900`) | World-Space Visual Debugging Overlays |
-| :---: | :---: |
-| ![Interactive Layout](docs/layout_1600x900.png) | ![Visual Debugging Overlays](docs/ui_debug_overlays.png) |
 
 ---
 
@@ -92,7 +84,7 @@ flowchart TB
         CAPI["syntraq_env_capi (Zero-Copy C ABI)"]
         PY["Python Pipeline (PyTorch MLP, Double DQN, SciPy Analysis)"]
 
-        SIG -->|Batched [N, 12] Tensor| ORT
+        SIG -->|"Batched N x 12 Tensor"| ORT
         MET -->|26-Feature CSV| PY
         PY -->|Opset 17 .onnx| ORT
         PY <-->|ctypes| CAPI <--> CORE
