@@ -116,11 +116,11 @@ flowchart TB
 
 ### Interface Examples
 
-| Standard Interactive Layout (`1600×900`) | World-Space Visual Debugging Overlays (`--debug-overlays`) |
+| Live Simulation Demo (`v1.0.0`) | World-Space Visual Debugging Overlays (`--debug-overlays`) |
 | :---: | :---: |
-| ![Standard Interactive UI](layout_1600x900.png) | ![Visual Debugging Overlays](ui_debug_overlays.png) |
+| ![SyntraQ Demo](syntraq_demo.gif) | ![Visual Debugging Overlays](ui_debug_overlays.png) |
 
-The interactive Raylib + Dear ImGui UI is partitioned into three regions:
+The interactive Raylib + Dear ImGui UI is partitioned into three regions (`1600×900` default layout also captured in [layout_1600x900.png](layout_1600x900.png)):
 1. **Left Panel (`SyntraQ Simulation`):** Play/pause (`Space`), single-tick stepping, reset, discrete/continuous speed scaling (`0.1×–10.0×`), traffic density multiplier (`0.1×–5.0×` API range; `0.2×–3.0×` UI slider), ONNX AI enable/disable toggle, emergency dispatch controls, and debug overlay checkboxes (`show_routes`, `show_queues`, `show_intersection_phases`, `show_predicted_congestion`, `show_selected_paths`, IDs, and lane boundaries).
 2. **Center Viewport:** 2D road network rendering with zoom (`0.25×–4.0×`), pan, recenter (`R`), click-to-inspect vehicles, signal heads, queue highlights, phase timers, and emergency vehicle strobes.
 3. **Right Panel (`SyntraQ Traffic`):** Scenario presets, live fleet metrics, active controller/AI inference telemetry (instantaneous Q-values, latency, decisions/sec), coordinated link states, and selected vehicle route/kinematic inspector.
@@ -300,7 +300,7 @@ Both single-row run summaries (`RunResult::export_csv`) and per-tick `MetricSnap
 
 ## 9. Dataset Generation
 
-Implemented via `syntraq_generate_dataset` ([`TrafficDataCollector`](../include/syntraq/metrics/traffic_data_collector.hpp)) and [`scripts/preprocess_dataset.py`](../scripts/preprocess_dataset.py). Detailed specifications live in [`docs/data_generation_and_features.md`](data_generation_and_features.md).
+Implemented via `syntraq_generate_dataset` ([`TrafficDataCollector`](../include/syntraq/metrics/traffic_data_collector.hpp)) and [`scripts/preprocess_dataset.py`](../scripts/preprocess_dataset.py). Detailed specifications live in [`docs/analysis/data_generation_and_features.md`](analysis/data_generation_and_features.md).
 
 ### Feature Engineering (26 Features)
 Every sampled timestamp ($\Delta t_{\text{sample}} = 1.0\,\text{s}$) extracts raw telemetry via `TrafficDataCollector` and maps it through [`TrafficFeatureScaler::getFeatureNames()`](../src/ai/traffic_feature_scaler.cpp) into **22 continuous scaled features** + **4 one-hot scenario indicators** (**26 inputs** total):
@@ -320,7 +320,7 @@ Every sampled timestamp ($\Delta t_{\text{sample}} = 1.0\,\text{s}$) extracts ra
 
 ## 10. ML Model
 
-Trained and evaluated by [`scripts/train_prediction_model.py`](../scripts/train_prediction_model.py) and [`scripts/train_pytorch_mlp.py`](../scripts/train_pytorch_mlp.py) on identical run-disjoint partitions (**1,080 Train / 360 Val / 360 Test** across 20 runs) for **`+15s` future queue prediction** (`target_queue_15s`). Full analysis is recorded in [`docs/mlp_evaluation_report.md`](mlp_evaluation_report.md).
+Trained and evaluated by [`scripts/train_prediction_model.py`](../scripts/train_prediction_model.py) and [`scripts/train_pytorch_mlp.py`](../scripts/train_pytorch_mlp.py) on identical run-disjoint partitions (**1,080 Train / 360 Val / 360 Test** across 20 runs) for **`+15s` future queue prediction** (`target_queue_15s`). Full analysis is recorded in [`docs/analysis/mlp_evaluation_report.md`](analysis/mlp_evaluation_report.md).
 
 ### PyTorch `TrafficMLP` Architecture
 ```text
@@ -340,13 +340,13 @@ Input (26 floats) -> Linear(26 -> 64) -> ReLU -> Linear(64 -> 32) -> ReLU -> Lin
 | **Gradient Boosting** | Classical | 2.09 | 3.07 | 0.8812 | 1.90 | 2.72 | 0.8779 | 10.80 | `610 KB` |
 | **PyTorch `TrafficMLP`** | **Neural Net** | **1.79** | **2.40** | **0.9272** | **1.75** | **2.56** | **0.8919** | **9.57** | **`20.3 KB`** |
 
-![PyTorch MLP Training and Evaluation](mlp_training_and_evaluation.png)
+![PyTorch MLP Training and Evaluation](analysis/charts/mlp_training_and_evaluation.png)
 
 ---
 
 ## 11. RL Formulation
 
-Implemented in C++ via [`TrafficSignalEnv`](../include/syntraq/ai/traffic_signal_env.hpp), wrapped cleanly across a zero-copy C ABI (`syntraq_env_capi`), and exposed to Gymnasium via [`scripts/traffic_signal_env.py`](../scripts/traffic_signal_env.py). Full details live in [`docs/rl_environment_design.md`](rl_environment_design.md) and [`docs/rl_controller_evaluation.md`](rl_controller_evaluation.md).
+Implemented in C++ via [`TrafficSignalEnv`](../include/syntraq/ai/traffic_signal_env.hpp), wrapped cleanly across a zero-copy C ABI (`syntraq_env_capi`), and exposed to Gymnasium via [`scripts/traffic_signal_env.py`](../scripts/traffic_signal_env.py). Full details live in [`docs/analysis/rl_environment_design.md`](analysis/rl_environment_design.md) and [`docs/analysis/rl_controller_evaluation.md`](analysis/rl_controller_evaluation.md).
 
 ### Single-Intersection Markov Decision Process (MDP)
 - **Step Interval:** $\Delta t_{\text{step}} = 1.0\,\text{s}$ (`10` internal `0.1 s` physics ticks per agent action).
@@ -370,7 +370,7 @@ Implemented in C++ via [`TrafficSignalEnv`](../include/syntraq/ai/traffic_signal
 
 | DQN Training Curves | Single-Intersection 10-Seed Comparison |
 | :---: | :---: |
-| ![RL Training Curves](rl_training_curves.png) | ![Three-Way Comparison](controller_three_way_comparison.png) |
+| ![RL Training Curves](analysis/charts/rl_training_curves.png) | ![Three-Way Comparison](analysis/charts/controller_three_way_comparison.png) |
 
 ---
 
@@ -407,9 +407,9 @@ Controlled parametric evaluations are executed via [`ExperimentBatch` / `Experim
 | Study / Scope | Key Results | Detailed Report & Chart |
 |---|---|---|
 | **Full 4×3 Reproducible Sweep** (`160 runs`: 4 controllers × 4 scenarios × 2 routings × 5 seeds, `120 s`) | Rankings: **#1 Coordinated** (`1.77`, `7.32 ± 0.32s` wait, `14.0%` congestion), **#2 Adaptive** (`2.00`), **#3 FixedTime** (`2.48`), **#4 RL** (`3.75`) | [`experiment_analysis_report.md`](experiments/experiment_analysis_report.md) / [Dashboard](experiments/charts/controller_performance_dashboard.png) |
-| **Routing Comparison** (Static vs. Traffic-Aware across Med/High/Rush) | Up to **-47.6% wait time** (`0.93s` vs `1.78s`), **+80.0% completed trips**, `-24.5%` congestion ratio | [`routing_strategy_comparison.md`](routing_strategy_comparison.md) / [Chart](routing_strategy_comparison.png) |
-| **Network Coordination** (3-Intersection Corridor) | Coordinated vs. FixedTime cuts wait **-34.3%** and travel time **-14.6%** under Rush Hour via green-wave & spillback gating | [`network_coordination_comparison.md`](network_coordination_comparison.md) / [Chart](network_coordination_comparison.png) |
-| **Emergency Priority Corridor** | Emergency wait cut **-100%** (`5.6s -> 0.0s`), travel time **-30.5%** (`34.7s -> 24.1s`), zero deadlocks, `+4.4s` normal traffic detour overhead | [`emergency_priority_comparison.md`](emergency_priority_comparison.md) / [Chart](emergency_priority_comparison.png) |
+| **Routing Comparison** (Static vs. Traffic-Aware across Med/High/Rush) | Up to **-47.6% wait time** (`0.93s` vs `1.78s`), **+80.0% completed trips**, `-24.5%` congestion ratio | [`routing_strategy_comparison.md`](analysis/routing_strategy_comparison.md) / [Chart](routing_strategy_comparison.png) |
+| **Network Coordination** (3-Intersection Corridor) | Coordinated vs. FixedTime cuts wait **-34.3%** and travel time **-14.6%** under Rush Hour via green-wave & spillback gating | [`network_coordination_comparison.md`](analysis/network_coordination_comparison.md) / [Chart](analysis/charts/network_coordination_comparison.png) |
+| **Emergency Priority Corridor** | Emergency wait cut **-100%** (`5.6s -> 0.0s`), travel time **-30.5%** (`34.7s -> 24.1s`), zero deadlocks, `+4.4s` normal traffic detour overhead | [`emergency_priority_comparison.md`](analysis/emergency_priority_comparison.md) / [Chart](analysis/charts/emergency_priority_comparison.png) |
 
 | Multi-Controller Benchmark (`95% CI`) | Routing Mode Interaction |
 | :---: | :---: |
@@ -419,7 +419,7 @@ Controlled parametric evaluations are executed via [`ExperimentBatch` / `Experim
 
 ## 14. Benchmark Methodology
 
-Performance profiling is isolated in [`benchmarks/bench_performance.cpp`](../benchmarks/bench_performance.cpp) (`syntraq_bench_performance`, compiled under Release optimization `MSVC ARM64 /O2 /Ob2 /DNDEBUG`) and visualized by [`scripts/analyze_performance.py`](../scripts/analyze_performance.py). Full methodology and findings live in [`docs/performance_optimization_report.md`](performance_optimization_report.md).
+Performance profiling is isolated in [`benchmarks/bench_performance.cpp`](../benchmarks/bench_performance.cpp) (`syntraq_bench_performance`, compiled under Release optimization `MSVC ARM64 /O2 /Ob2 /DNDEBUG`) and visualized by [`scripts/analyze_performance.py`](../scripts/analyze_performance.py). Full methodology and findings live in [`docs/analysis/performance_optimization_report.md`](analysis/performance_optimization_report.md).
 
 ### Profiling Protocol
 1. **Profile First:** Measured baseline subsystem timings before editing hot paths (`VehicleMovementSystem` `61.1%`, `TrafficAwareRouting` `23.1%`, unbatched ONNX `617.89 µs` for 36 intersections).
@@ -439,7 +439,7 @@ Performance profiling is isolated in [`benchmarks/bench_performance.cpp`](../ben
 | **StaticRouting 25×25 (Repeated O-D Cache)** | `94.41 µs` | **`0.61 µs`** | **154.16×** |
 | **RL ONNX Batch-36 Inference** | `617.89 µs` | **`17.01 µs` (`0.47 µs/agent`)** | **36.32×** |
 
-![Before vs After Performance Dashboard](performance_optimization_benchmark.png)
+![Before vs After Performance Dashboard](analysis/charts/performance_optimization_benchmark.png)
 
 ---
 
