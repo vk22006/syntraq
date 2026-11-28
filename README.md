@@ -142,13 +142,13 @@ python -m unittest tests/test_traffic_signal_env.py
 | Document | Contents |
 |---|---|
 | **[Technical Documentation](docs/technical_documentation.md)** | Full 16-section specification (architecture, physics, graph, signals, routing, metrics, ML/RL, ONNX, benchmarks, reproducibility, limitations) |
-| **[Experiment Analysis Report](docs/experiments/experiment_analysis_report.md)** | Multi-controller & routing 160-run statistical comparison (`95% CI`) |
-| **[Performance Optimization Report](docs/performance_optimization_report.md)** | Before/after profiling, memory RSS, batching & AoS vs. SoA ECS evaluation |
-| **[ML Data & Features Spec](docs/data_generation_and_features.md)** | 26-feature schema, `+15s / +30s` FIFO binding, leakage-free splitting |
-| **[PyTorch MLP Report](docs/mlp_evaluation_report.md)** | Classical vs. Neural predictor trade-offs and diagnostic charts |
-| **[RL Environment Design](docs/rl_environment_design.md)** | Single-intersection 12D MDP, safety bounds & C-ABI architecture |
-| **[RL Controller Evaluation](docs/rl_controller_evaluation.md)** | 10-seed Double DQN benchmark and ONNX parity verification |
-| **[Adaptive](docs/adaptive_controller_benchmark.md) / [Coordinated](docs/network_coordination_comparison.md) / [Routing](docs/routing_strategy_comparison.md) / [Emergency](docs/emergency_priority_comparison.md)** | Subsystem-specific comparative studies & dashboards |
+| **[Experiment Analysis Report](docs/analysis/experiment_analysis_report.md)** | Multi-controller & routing 160-run statistical comparison (`95% CI`) |
+| **[Performance Optimization Report](docs/analysis/performance_optimization_report.md)** | Before/after profiling, memory RSS, batching & AoS vs. SoA ECS evaluation |
+| **[ML Data & Features Spec](docs/analysis/data_generation_and_features.md)** | 26-feature schema, `+15s / +30s` FIFO binding, leakage-free splitting |
+| **[PyTorch MLP Report](docs/analysis/mlp_evaluation_report.md)** | Classical vs. Neural predictor trade-offs and diagnostic charts |
+| **[RL Environment Design](docs/analysis/rl_environment_design.md)** | Single-intersection 12D MDP, safety bounds & C-ABI architecture |
+| **[RL Controller Evaluation](docs/analysis/rl_controller_evaluation.md)** | 10-seed Double DQN benchmark and ONNX parity verification |
+| **[Adaptive](docs/analysis/adaptive_controller_benchmark.md) / [Coordinated](docs/analysis/network_coordination_comparison.md) / [Routing](docs/analysis/routing_strategy_comparison.md) / [Emergency](docs/analysis/emergency_priority_comparison.md)** | Subsystem-specific comparative studies & dashboards |
 
 ---
 
