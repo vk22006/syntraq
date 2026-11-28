@@ -10,7 +10,7 @@ env:
   BUILD_TYPE: Debug
   # Override the local Raylib SDK path for CI — Raylib is fetched from source
   RAYLIB_VERSION: "6.0"
-  ONNXRUNTIME_VERSION: "1.20.0"
+  ONNXRUNTIME_VERSION: "1.31.0"
 
 jobs:
   # ── Build + Test (Windows x64 MSVC) ──────────────────────────────────────
@@ -46,11 +46,22 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ env.ONNXRUNTIME_VERSION }}"
-          $url = "https://github.com/microsoft/onnxruntime/releases/download/v$ver/onnxruntime-win-x64-$ver.zip"
+          $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$ver"
           Invoke-WebRequest -Uri $url -OutFile ort.zip
-          Expand-Archive ort.zip -DestinationPath ort_sdk
-          $ortPath = (Get-ChildItem ort_sdk -Directory | Select-Object -First 1).FullName
-          $ortPath = $ortPath -replace '\\', '/'
+          Expand-Archive ort.zip -DestinationPath ort_nupkg
+          New-Item -ItemType Directory -Force -Path ort_sdk/include, ort_sdk/lib | Out-Null
+          $hdr = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime_cxx_api.h" -Recurse | Select-Object -First 1
+          if (-not $hdr) { throw "Could not find onnxruntime_cxx_api.h in NuGet package" }
+          Copy-Item -Recurse "$($hdr.DirectoryName)/*" ort_sdk/include/
+          $lib = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.lib" -Recurse | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
+          $dll = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.dll" -Recurse | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
+          if (-not $lib -or -not $dll) {
+            Get-ChildItem -Path ort_nupkg -Recurse | Select-Object -ExpandProperty FullName
+            throw "Could not find win-x64 onnxruntime.lib / onnxruntime.dll in NuGet package"
+          }
+          Copy-Item "$($lib.DirectoryName)/*" ort_sdk/lib/
+          if ($dll.DirectoryName -ne $lib.DirectoryName) { Copy-Item $dll.FullName ort_sdk/lib/ }
+          $ortPath = (Resolve-Path ort_sdk).Path -replace '\\', '/'
           "ONNXRUNTIME_DIR=$ortPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Configure (MSVC, x64)
@@ -85,6 +96,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             ninja-build \
+            unzip \
             gcc-14 g++-14 \
             libgl1-mesa-dev libglu1-mesa-dev \
             libx11-dev libxrandr-dev libxinerama-dev \
@@ -95,7 +107,7 @@ jobs:
         run: |
           VER="${{ env.RAYLIB_VERSION }}"
           URL="https://github.com/raysan5/raylib/releases/download/$VER/raylib-${VER}_linux_amd64.tar.gz"
-          curl -L "$URL" -o raylib.tar.gz
+          curl -fL "$URL" -o raylib.tar.gz
           mkdir raylib_sdk
           tar -xzf raylib.tar.gz -C raylib_sdk
           SDK_PATH=$(ls -d raylib_sdk/*/  | head -1)
@@ -104,12 +116,27 @@ jobs:
       - name: Fetch ONNX Runtime release (Linux x64)
         run: |
           VER="${{ env.ONNXRUNTIME_VERSION }}"
-          URL="https://github.com/microsoft/onnxruntime/releases/download/v$VER/onnxruntime-linux-x64-$VER.tgz"
-          curl -L "$URL" -o ort.tar.gz
-          mkdir ort_sdk
-          tar -xzf ort.tar.gz -C ort_sdk
-          ORT_PATH=$(ls -d ort_sdk/*/ | head -1)
-          echo "ONNXRUNTIME_DIR=${ORT_PATH%/}" >> $GITHUB_ENV
+          URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
+          curl -fL "$URL" -o ort.zip
+          mkdir -p ort_nupkg ort_sdk/include ort_sdk/lib
+          unzip -q ort.zip -d ort_nupkg
+          HDR_FILE=$(find ort_nupkg -name 'onnxruntime_cxx_api.h' | head -n 1)
+          SO_FILE=$(find ort_nupkg -path '*linux-x64*' -name 'libonnxruntime.so*' | head -n 1)
+          if [ -z "$HDR_FILE" ] || [ -z "$SO_FILE" ]; then
+            find ort_nupkg -maxdepth 4
+            exit 1
+          fi
+          cp -r "$(dirname "$HDR_FILE")"/* ort_sdk/include/
+          cp -a "$(dirname "$SO_FILE")"/* ort_sdk/lib/
+          ACTUAL_SO=$(basename "$(ls ort_sdk/lib/libonnxruntime.so* | head -n 1)")
+          if [ ! -e ort_sdk/lib/libonnxruntime.so ]; then
+            ln -sf "$ACTUAL_SO" ort_sdk/lib/libonnxruntime.so
+          fi
+          SONAME=$(readelf -d "ort_sdk/lib/$ACTUAL_SO" | sed -n 's/.*SONAME.*\[\(.*\)\].*/\1/p' | head -n 1 || true)
+          if [ -n "$SONAME" ] && [ ! -e "ort_sdk/lib/$SONAME" ]; then
+            ln -sf "$ACTUAL_SO" "ort_sdk/lib/$SONAME"
+          fi
+          echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
 
       - name: Configure
         run: |
@@ -127,8 +154,7 @@ jobs:
       - name: Test
         working-directory: build
         run: |
-          ORT_LIB_DIR=$(find . -name "libonnxruntime.so*" -exec dirname {} \; | head -n 1)
-          export LD_LIBRARY_PATH="$PWD/lib:$PWD/bin:$ORT_LIB_DIR:$LD_LIBRARY_PATH"
+          export LD_LIBRARY_PATH="${ONNXRUNTIME_DIR}/lib:$PWD/lib:$PWD/bin:$LD_LIBRARY_PATH"
           ctest --output-on-failure --timeout 60
 
   # ── Sanitizer Build + Test (Ubuntu, GCC ASan + UBSan) ────────────────────
@@ -145,6 +171,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             ninja-build \
+            unzip \
             gcc-14 g++-14 \
             libgl1-mesa-dev libglu1-mesa-dev \
             libx11-dev libxrandr-dev libxinerama-dev \
@@ -155,7 +182,7 @@ jobs:
         run: |
           VER="${{ env.RAYLIB_VERSION }}"
           URL="https://github.com/raysan5/raylib/releases/download/$VER/raylib-${VER}_linux_amd64.tar.gz"
-          curl -L "$URL" -o raylib.tar.gz
+          curl -fL "$URL" -o raylib.tar.gz
           mkdir raylib_sdk
           tar -xzf raylib.tar.gz -C raylib_sdk
           SDK_PATH=$(ls -d raylib_sdk/*/  | head -1)
@@ -164,12 +191,27 @@ jobs:
       - name: Fetch ONNX Runtime release (Linux x64)
         run: |
           VER="${{ env.ONNXRUNTIME_VERSION }}"
-          URL="https://github.com/microsoft/onnxruntime/releases/download/v$VER/onnxruntime-linux-x64-$VER.tgz"
-          curl -L "$URL" -o ort.tar.gz
-          mkdir ort_sdk
-          tar -xzf ort.tar.gz -C ort_sdk
-          ORT_PATH=$(ls -d ort_sdk/*/ | head -1)
-          echo "ONNXRUNTIME_DIR=${ORT_PATH%/}" >> $GITHUB_ENV
+          URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
+          curl -fL "$URL" -o ort.zip
+          mkdir -p ort_nupkg ort_sdk/include ort_sdk/lib
+          unzip -q ort.zip -d ort_nupkg
+          HDR_FILE=$(find ort_nupkg -name 'onnxruntime_cxx_api.h' | head -n 1)
+          SO_FILE=$(find ort_nupkg -path '*linux-x64*' -name 'libonnxruntime.so*' | head -n 1)
+          if [ -z "$HDR_FILE" ] || [ -z "$SO_FILE" ]; then
+            find ort_nupkg -maxdepth 4
+            exit 1
+          fi
+          cp -r "$(dirname "$HDR_FILE")"/* ort_sdk/include/
+          cp -a "$(dirname "$SO_FILE")"/* ort_sdk/lib/
+          ACTUAL_SO=$(basename "$(ls ort_sdk/lib/libonnxruntime.so* | head -n 1)")
+          if [ ! -e ort_sdk/lib/libonnxruntime.so ]; then
+            ln -sf "$ACTUAL_SO" ort_sdk/lib/libonnxruntime.so
+          fi
+          SONAME=$(readelf -d "ort_sdk/lib/$ACTUAL_SO" | sed -n 's/.*SONAME.*\[\(.*\)\].*/\1/p' | head -n 1 || true)
+          if [ -n "$SONAME" ] && [ ! -e "ort_sdk/lib/$SONAME" ]; then
+            ln -sf "$ACTUAL_SO" "ort_sdk/lib/$SONAME"
+          fi
+          echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
 
       - name: Configure with Sanitizers
         run: |
@@ -191,6 +233,5 @@ jobs:
           ASAN_OPTIONS: "detect_leaks=0:abort_on_error=1"
           UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
         run: |
-          ORT_LIB_DIR=$(find . -name "libonnxruntime.so*" -exec dirname {} \; | head -n 1)
-          export LD_LIBRARY_PATH="$PWD/lib:$PWD/bin:$ORT_LIB_DIR:$LD_LIBRARY_PATH"
+          export LD_LIBRARY_PATH="${ONNXRUNTIME_DIR}/lib:$PWD/lib:$PWD/bin:$LD_LIBRARY_PATH"
           ctest --output-on-failure --timeout 120
