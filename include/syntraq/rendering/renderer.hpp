@@ -218,8 +218,6 @@ private:
     bool                          camera_initialized_{ false };
     VehicleId                     selected_vehicle_id_{ kInvalidVehicleId };
     bool                          follow_selected_vehicle_{ false };
-    int                           last_screen_w_{ 0 };
-    int                           last_screen_h_{ 0 };
 };
 
 } // namespace syntraq
