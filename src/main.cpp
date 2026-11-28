@@ -10,13 +10,18 @@
 #include "syntraq/simulation/simulation.hpp"
 #include "syntraq/rendering/renderer.hpp"
 
+#include <filesystem>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 int main(int argc, char* argv[]) {
     // ── Load configuration ───────────────────────────────────────────────
     std::string cfgPath = "configs/default_scenario.json";
     std::string screenshot_path;
+    std::string capture_frames_dir;
+    int         capture_frames_count = 0;
     std::string csv_summary_path;
     std::string csv_timeseries_path;
     std::string csv_training_data_path;
@@ -43,6 +48,9 @@ int main(int argc, char* argv[]) {
             enable_debug_overlays = true;
         } else if (arg == "--screenshot" && i + 1 < argc) {
             screenshot_path = argv[++i];
+        } else if (arg == "--capture-frames" && i + 2 < argc) {
+            capture_frames_dir   = argv[++i];
+            capture_frames_count = std::stoi(argv[++i]);
         } else if (arg == "--width" && i + 1 < argc) {
             cli_width = std::stoi(argv[++i]);
         } else if (arg == "--height" && i + 1 < argc) {
@@ -221,9 +229,14 @@ int main(int argc, char* argv[]) {
         renderer.debug_flags().show_vehicle_vectors  = true;
     }
 
+    if (!capture_frames_dir.empty()) {
+        std::filesystem::create_directories(capture_frames_dir);
+    }
+
     int frame_count = 0;
+    int captured_frames = 0;
     while (!renderer.should_close()) {
-        const float dt_real = renderer.frame_time();
+        const float dt_real = !capture_frames_dir.empty() ? 0.2f : renderer.frame_time();
         sim.update(dt_real);
 
         const auto action = renderer.render_frame(sim.state(),
@@ -277,6 +290,15 @@ int main(int argc, char* argv[]) {
         }
 
         frame_count++;
+        if (!capture_frames_dir.empty() && capture_frames_count > 0 && sim.state().elapsed_s >= 4.0f) {
+            std::ostringstream fname;
+            fname << capture_frames_dir << "/frame_" << std::setw(4) << std::setfill('0') << captured_frames << ".png";
+            renderer.take_screenshot(fname.str());
+            captured_frames++;
+            if (captured_frames >= capture_frames_count) {
+                break;
+            }
+        }
         if (!screenshot_path.empty() && (sim.state().active_vehicles >= 10 || frame_count >= 600)) {
             renderer.take_screenshot(screenshot_path);
             break;
