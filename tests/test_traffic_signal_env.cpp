@@ -251,6 +251,7 @@ TEST(TrafficSignalEnvTest, RewardPenalizesQueuesAndCongestion) {
     }
 
     // Reward reflects real penalties and telemetry
+    EXPECT_TRUE(std::isfinite(total_reward));
     const auto& last = env.last_step_result();
     EXPECT_GE(last.elapsed_s, 19.5f);
 }
