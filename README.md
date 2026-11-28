@@ -99,49 +99,21 @@ Complete component internals, kinematic equations, MDP specifications, and data 
 
 ## Installation
 
-### Option A: Prebuilt Release Binaries (Recommended for End Users)
-Automated GitHub Actions **Draft Releases** are generated on every version tag (`v*.*.*`) via [`.github/workflows/release.yml`](.github/workflows/release.yml) for:
-- **Windows:** `x64`, `x86`, and `ARM64` (`.zip` archives containing executables, DLLs, `assets/`, `models/`, `configs/`)
-- **Linux:** `x64` (`.tar.gz` archive with `libonnxruntime.so`)
-- **macOS:** Apple Silicon / Universal (`.tar.gz` archive with `.dylib` runtimes)
+### Prebuilt Binaries (Recommended)
+Download the archive for your platform from **[Releases](https://github.com/vk22006/syntraq/releases)** (**Windows** `x64` / `x86` / `ARM64`, **Linux** `x64`, **macOS**), extract it, and run `./syntraq` (or `syntraq.exe`). All required runtime libraries, `assets/`, `models/`, and `configs/` are bundled.
 
-Download the archive for your platform from the repository's **Releases** page, extract it, and run `./syntraq` (or `syntraq.exe`).
+<details>
+<summary><strong>Build from Source</strong> (C++20, CMake ≥ 3.25, Ninja)</summary>
 
-### Option B: Build from Source
-
-#### Prerequisites
-- **Compiler:** MSVC (VS 2022/2026), GCC 14+, or AppleClang (C++20 required)
-- **Tools:** CMake $\ge 3.25$, Ninja, Git
-- **Optional Python ($\ge 3.10$):** `numpy`, `pandas`, `scipy`, `matplotlib`, `scikit-learn`, `torch`, `onnx`, `onnxruntime`, `gymnasium`
-- *Dependencies (`Dear ImGui v1.92.1`, `rlImGui`, `GoogleTest v1.16.0`, and `ONNX Runtime` via NuGet / `Raylib 6.0` fallback) resolve automatically if not pre-installed locally.*
-
-#### Windows (Developer Command Prompt — x64, x86, or ARM64)
-```powershell
+```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-.\build\bin\syntraq.exe
+./build/bin/syntraq   # or .\build\bin\syntraq.exe on Windows
 ```
 
-#### Linux (Ubuntu / GCC-14)
-```bash
-sudo apt-get install -y ninja-build unzip gcc-14 g++-14 \
-  libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxrandr-dev \
-  libxinerama-dev libxcursor-dev libxi-dev libxext-dev libasound2-dev
+Dependencies (`Dear ImGui`, `rlImGui`, `GoogleTest`, `ONNX Runtime`, and `Raylib 6.0` fallback) resolve automatically if not installed locally. See [Technical Documentation — Section 15](docs/technical_documentation.md#15-reproducibility-instructions) for Linux/macOS system packages and ASan/UBSan sanitizer flags.
 
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DRAYLIB_SDK_DIR="/path/to/raylib_sdk" \
-  -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
-cmake --build build --parallel
-./build/bin/syntraq
-```
-
-#### macOS
-```bash
-brew install ninja
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRAYLIB_SDK_DIR="/path/to/raylib_sdk"
-cmake --build build --parallel
-./build/bin/syntraq
-```
+</details>
 
 <details>
 <summary><strong>CLI Flags Reference (<code>syntraq</code>)</strong></summary>
