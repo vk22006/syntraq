@@ -92,12 +92,12 @@ public:
     // ── Configuration ──────────────────────────────────────────────────────
 
     void set_phases(std::vector<SignalPhase> phases,
-                    std::vector<RoadId>      all_incoming_roads = {});
+                    std::vector<RoadId>      all_incoming_roads = {}) override;
 
     void set_phase_timings(size_t phase_idx,
                            float  green_s,
                            float  yellow_s,
-                           float  all_red_s);
+                           float  all_red_s) override;
 
     // ── Emergency Signal Preemption ────────────────────────────────────────
     void request_emergency_preemption(RoadId road_id) override;
