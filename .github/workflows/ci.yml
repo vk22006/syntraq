@@ -8,13 +8,13 @@ on:
 
 env:
   BUILD_TYPE: Debug
-  # Override the local Raylib SDK path for CI — Raylib is fetched from source
   RAYLIB_VERSION: "6.0"
   ONNXRUNTIME_VERSION: "1.31.0"
+  ONNXRUNTIME_X86_VERSION: "1.16.3"
 
 jobs:
   # ── Build + Test (Windows x64 MSVC) ──────────────────────────────────────
-  build-windows:
+  build-windows-x64:
     name: Windows x64 (MSVC)
     runs-on: windows-latest
 
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup MSVC
+      - name: Setup MSVC (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -30,19 +30,17 @@ jobs:
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v5
 
-      - name: Fetch Raylib release (x64 Windows MSVC)
+      - name: Fetch Raylib release (Windows x64)
         shell: pwsh
         run: |
           $ver = "${{ env.RAYLIB_VERSION }}"
           $url = "https://github.com/raysan5/raylib/releases/download/$ver/raylib-${ver}_win64_msvc16.zip"
           Invoke-WebRequest -Uri $url -OutFile raylib.zip
           Expand-Archive raylib.zip -DestinationPath raylib_sdk
-          # Expose path for CMake
-          $sdkPath = (Get-ChildItem raylib_sdk -Directory | Select-Object -First 1).FullName
-          $sdkPath = $sdkPath -replace '\\', '/'
+          $sdkPath = (Get-ChildItem raylib_sdk -Directory | Select-Object -First 1).FullName -replace '\\', '/'
           "RAYLIB_SDK_DIR=$sdkPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Fetch ONNX Runtime release (x64 Windows)
+      - name: Fetch ONNX Runtime (Windows x64)
         shell: pwsh
         run: |
           $ver = "${{ env.ONNXRUNTIME_VERSION }}"
@@ -55,16 +53,13 @@ jobs:
           Copy-Item -Recurse "$($hdr.DirectoryName)/*" ort_sdk/include/
           $lib = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.lib" -Recurse | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
           $dll = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.dll" -Recurse | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
-          if (-not $lib -or -not $dll) {
-            Get-ChildItem -Path ort_nupkg -Recurse | Select-Object -ExpandProperty FullName
-            throw "Could not find win-x64 onnxruntime.lib / onnxruntime.dll in NuGet package"
-          }
+          if (-not $lib -or -not $dll) { throw "Could not find win-x64 onnxruntime binaries in NuGet package" }
           Copy-Item "$($lib.DirectoryName)/*" ort_sdk/lib/
           if ($dll.DirectoryName -ne $lib.DirectoryName) { Copy-Item $dll.FullName ort_sdk/lib/ }
           $ortPath = (Resolve-Path ort_sdk).Path -replace '\\', '/'
           "ONNXRUNTIME_DIR=$ortPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Configure (MSVC, x64)
+      - name: Configure (MSVC x64)
         shell: pwsh
         run: |
           cmake -B build `
@@ -81,6 +76,197 @@ jobs:
         working-directory: build
         shell: pwsh
         run: ctest --output-on-failure --timeout 60
+
+  # ── Build + Test (Windows x86 MSVC) ──────────────────────────────────────
+  build-windows-x86:
+    name: Windows x86 (MSVC)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Fetch Raylib release (Windows x86)
+        shell: pwsh
+        run: |
+          $ver = "${{ env.RAYLIB_VERSION }}"
+          $url = "https://github.com/raysan5/raylib/releases/download/$ver/raylib-${ver}_win32_msvc16.zip"
+          try {
+            Invoke-WebRequest -Uri $url -OutFile raylib.zip
+            Expand-Archive raylib.zip -DestinationPath raylib_sdk
+            $sdkPath = (Get-ChildItem raylib_sdk -Directory | Select-Object -First 1).FullName -replace '\\', '/'
+            "RAYLIB_SDK_DIR=$sdkPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } catch {
+            Write-Host "Prebuilt win32 Raylib archive unavailable; falling back to source build."
+            "RAYLIB_SDK_DIR=none" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+
+      - name: Fetch ONNX Runtime (Windows x86)
+        shell: pwsh
+        run: |
+          $ver = "${{ env.ONNXRUNTIME_X86_VERSION }}"
+          $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$ver"
+          Invoke-WebRequest -Uri $url -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort_nupkg
+          New-Item -ItemType Directory -Force -Path ort_sdk/include, ort_sdk/lib | Out-Null
+          $hdr = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime_cxx_api.h" -Recurse | Select-Object -First 1
+          if (-not $hdr) { throw "Could not find onnxruntime_cxx_api.h in NuGet package" }
+          Copy-Item -Recurse "$($hdr.DirectoryName)/*" ort_sdk/include/
+          $lib = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.lib" -Recurse | Where-Object { $_.FullName -match "win-x86" } | Select-Object -First 1
+          $dll = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.dll" -Recurse | Where-Object { $_.FullName -match "win-x86" } | Select-Object -First 1
+          if (-not $lib -or -not $dll) { throw "Could not find win-x86 onnxruntime binaries in NuGet package" }
+          Copy-Item "$($lib.DirectoryName)/*" ort_sdk/lib/
+          if ($dll.DirectoryName -ne $lib.DirectoryName) { Copy-Item $dll.FullName ort_sdk/lib/ }
+          $ortPath = (Resolve-Path ort_sdk).Path -replace '\\', '/'
+          "ONNXRUNTIME_DIR=$ortPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure (MSVC x86)
+        shell: pwsh
+        run: |
+          cmake -B build `
+                -G Ninja `
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} `
+                -DRAYLIB_SDK_DIR="$env:RAYLIB_SDK_DIR" `
+                -DONNXRUNTIME_DIR="$env:ONNXRUNTIME_DIR"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --parallel
+
+      - name: Test
+        working-directory: build
+        shell: pwsh
+        run: ctest --output-on-failure --timeout 60
+
+  # ── Build + Test (Windows ARM64 MSVC) ────────────────────────────────────
+  build-windows-arm64:
+    name: Windows ARM64 (MSVC)
+    runs-on: windows-11-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC (ARM64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Fetch ONNX Runtime (Windows ARM64)
+        shell: pwsh
+        run: |
+          $ver = "${{ env.ONNXRUNTIME_VERSION }}"
+          $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$ver"
+          Invoke-WebRequest -Uri $url -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort_nupkg
+          New-Item -ItemType Directory -Force -Path ort_sdk/include, ort_sdk/lib | Out-Null
+          $hdr = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime_cxx_api.h" -Recurse | Select-Object -First 1
+          if (-not $hdr) { throw "Could not find onnxruntime_cxx_api.h in NuGet package" }
+          Copy-Item -Recurse "$($hdr.DirectoryName)/*" ort_sdk/include/
+          $lib = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.lib" -Recurse | Where-Object { $_.FullName -match "win-arm64" } | Select-Object -First 1
+          $dll = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.dll" -Recurse | Where-Object { $_.FullName -match "win-arm64" } | Select-Object -First 1
+          if (-not $lib -or -not $dll) { throw "Could not find win-arm64 onnxruntime binaries in NuGet package" }
+          Copy-Item "$($lib.DirectoryName)/*" ort_sdk/lib/
+          if ($dll.DirectoryName -ne $lib.DirectoryName) { Copy-Item $dll.FullName ort_sdk/lib/ }
+          $ortPath = (Resolve-Path ort_sdk).Path -replace '\\', '/'
+          "ONNXRUNTIME_DIR=$ortPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure (MSVC ARM64)
+        shell: pwsh
+        run: |
+          cmake -B build `
+                -G Ninja `
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} `
+                -DRAYLIB_SDK_DIR="none" `
+                -DONNXRUNTIME_DIR="$env:ONNXRUNTIME_DIR"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --parallel
+
+      - name: Test
+        working-directory: build
+        shell: pwsh
+        run: ctest --output-on-failure --timeout 60
+
+  # ── Build + Test (macOS) ─────────────────────────────────────────────────
+  build-macos:
+    name: macOS (AppleClang)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Fetch Raylib release (macOS)
+        run: |
+          VER="${{ env.RAYLIB_VERSION }}"
+          URL="https://github.com/raysan5/raylib/releases/download/$VER/raylib-${VER}_macos.tar.gz"
+          if curl -fL "$URL" -o raylib.tar.gz; then
+            mkdir -p raylib_sdk
+            tar -xzf raylib.tar.gz -C raylib_sdk
+            SDK_PATH=$(ls -d raylib_sdk/*/ | head -1)
+            echo "RAYLIB_SDK_DIR=${SDK_PATH%/}" >> $GITHUB_ENV
+          else
+            echo "RAYLIB_SDK_DIR=none" >> $GITHUB_ENV
+          fi
+
+      - name: Fetch ONNX Runtime (macOS)
+        run: |
+          VER="${{ env.ONNXRUNTIME_VERSION }}"
+          URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
+          curl -fL "$URL" -o ort.zip
+          mkdir -p ort_nupkg ort_sdk/include ort_sdk/lib
+          unzip -q ort.zip -d ort_nupkg
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ]; then RID="osx-arm64"; else RID="osx-x64"; fi
+          HDR_FILE=$(find ort_nupkg -name 'onnxruntime_cxx_api.h' | head -n 1)
+          DYLIB_FILE=$(find ort_nupkg -path "*${RID}*" -name 'libonnxruntime*.dylib' | head -n 1)
+          if [ -z "$DYLIB_FILE" ]; then
+            DYLIB_FILE=$(find ort_nupkg -path '*osx*' -name 'libonnxruntime*.dylib' | head -n 1)
+          fi
+          if [ -z "$HDR_FILE" ] || [ -z "$DYLIB_FILE" ]; then
+            find ort_nupkg -maxdepth 4
+            exit 1
+          fi
+          cp -r "$(dirname "$HDR_FILE")"/* ort_sdk/include/
+          cp -a "$(dirname "$DYLIB_FILE")"/* ort_sdk/lib/
+          ACTUAL_DYLIB=$(basename "$(ls ort_sdk/lib/libonnxruntime*.dylib | head -n 1)")
+          if [ ! -e ort_sdk/lib/libonnxruntime.dylib ]; then
+            ln -sf "$ACTUAL_DYLIB" ort_sdk/lib/libonnxruntime.dylib
+          fi
+          echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
+
+      - name: Configure (macOS)
+        run: |
+          cmake -B build \
+                -G Ninja \
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+                -DRAYLIB_SDK_DIR="${RAYLIB_SDK_DIR}" \
+                -DONNXRUNTIME_DIR="${ONNXRUNTIME_DIR}"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        working-directory: build
+        run: |
+          export DYLD_LIBRARY_PATH="${ONNXRUNTIME_DIR}/lib:$PWD/lib:$PWD/bin:$DYLD_LIBRARY_PATH"
+          ctest --output-on-failure --timeout 60
 
   # ── Build + Test (Ubuntu, GCC) ────────────────────────────────────────────
   build-linux:
@@ -110,10 +296,10 @@ jobs:
           curl -fL "$URL" -o raylib.tar.gz
           mkdir raylib_sdk
           tar -xzf raylib.tar.gz -C raylib_sdk
-          SDK_PATH=$(ls -d raylib_sdk/*/  | head -1)
+          SDK_PATH=$(ls -d raylib_sdk/*/ | head -1)
           echo "RAYLIB_SDK_DIR=${SDK_PATH%/}" >> $GITHUB_ENV
 
-      - name: Fetch ONNX Runtime release (Linux x64)
+      - name: Fetch ONNX Runtime (Linux x64)
         run: |
           VER="${{ env.ONNXRUNTIME_VERSION }}"
           URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
@@ -138,7 +324,7 @@ jobs:
           fi
           echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
 
-      - name: Configure
+      - name: Configure (Linux GCC-14)
         run: |
           cmake -B build \
                 -G Ninja \
@@ -185,10 +371,10 @@ jobs:
           curl -fL "$URL" -o raylib.tar.gz
           mkdir raylib_sdk
           tar -xzf raylib.tar.gz -C raylib_sdk
-          SDK_PATH=$(ls -d raylib_sdk/*/  | head -1)
+          SDK_PATH=$(ls -d raylib_sdk/*/ | head -1)
           echo "RAYLIB_SDK_DIR=${SDK_PATH%/}" >> $GITHUB_ENV
 
-      - name: Fetch ONNX Runtime release (Linux x64)
+      - name: Fetch ONNX Runtime (Linux x64)
         run: |
           VER="${{ env.ONNXRUNTIME_VERSION }}"
           URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
