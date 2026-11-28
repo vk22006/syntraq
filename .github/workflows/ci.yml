@@ -249,6 +249,13 @@ jobs:
           if [ ! -e ort_sdk/lib/libonnxruntime.dylib ]; then
             ln -sf "$ACTUAL_DYLIB" ort_sdk/lib/libonnxruntime.dylib
           fi
+          if [ ! -e ort_sdk/lib/libonnxruntime.1.dylib ]; then
+            ln -sf "$ACTUAL_DYLIB" ort_sdk/lib/libonnxruntime.1.dylib
+          fi
+          DYLIB_ID=$(otool -D "ort_sdk/lib/$ACTUAL_DYLIB" | tail -n 1 | sed 's|.*/||')
+          if [ -n "$DYLIB_ID" ] && [ ! -e "ort_sdk/lib/$DYLIB_ID" ]; then
+            ln -sf "$ACTUAL_DYLIB" "ort_sdk/lib/$DYLIB_ID"
+          fi
           echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
 
       - name: Configure (macOS)
