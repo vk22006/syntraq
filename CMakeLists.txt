@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(SyntraQ VERSION 0.1.0 LANGUAGES CXX)
+project(SyntraQ VERSION 1.0.0 LANGUAGES CXX)
 
 if(POLICY CMP0141)
   cmake_policy(SET CMP0141 NEW)
@@ -43,43 +43,98 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_BUILD_RPATH_USE_ORIGIN TRUE)
-set(CMAKE_BUILD_RPATH "$ORIGIN;$ORIGIN/../lib")
-set(CMAKE_INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib")
+if(APPLE)
+    set(CMAKE_BUILD_RPATH "@loader_path;@loader_path/../lib")
+    set(CMAKE_INSTALL_RPATH "@loader_path;@loader_path/../lib")
+else()
+    set(CMAKE_BUILD_RPATH "$ORIGIN;$ORIGIN/../lib")
+    set(CMAKE_INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib")
+endif()
 
 # ---------------------------------------------------------------------------
-# Raylib — imported target (cross-platform)
+# Raylib — prebuilt SDK when available, otherwise built cleanly from source
 # ---------------------------------------------------------------------------
 set(RAYLIB_SDK_DIR "D:/Game development projects/raylib-6.0_winarm64_msvc16"
     CACHE PATH "Path to the pre-built Raylib SDK")
 
-if(WIN32)
-    add_library(raylib SHARED IMPORTED GLOBAL)
-    set_target_properties(raylib PROPERTIES
-        IMPORTED_IMPLIB   "${RAYLIB_SDK_DIR}/lib/raylibdll.lib"
-        IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/raylib.dll"
-        INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-    )
-else()
-    if(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.a")
-        add_library(raylib STATIC IMPORTED GLOBAL)
-        set_target_properties(raylib PROPERTIES
-            IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.a"
-            INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-            INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-        )
-        target_link_libraries(raylib INTERFACE m pthread dl GL rt X11)
-    elseif(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.so")
-        add_library(raylib SHARED IMPORTED GLOBAL)
-        set_target_properties(raylib PROPERTIES
-            IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.so"
-            INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-            INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
-        )
-        target_link_libraries(raylib INTERFACE m pthread dl GL rt X11)
+if(EXISTS "${RAYLIB_SDK_DIR}/include/raylib.h")
+    if(WIN32)
+        if(EXISTS "${RAYLIB_SDK_DIR}/lib/raylibdll.lib" AND EXISTS "${RAYLIB_SDK_DIR}/lib/raylib.dll")
+            add_library(raylib SHARED IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_IMPLIB   "${RAYLIB_SDK_DIR}/lib/raylibdll.lib"
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/raylib.dll"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+        elseif(EXISTS "${RAYLIB_SDK_DIR}/lib/raylib.lib")
+            add_library(raylib STATIC IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/raylib.lib"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+            target_link_libraries(raylib INTERFACE winmm gdi32 opengl32)
+        else()
+            message(FATAL_ERROR "Could not find raylib.lib or raylibdll.lib in ${RAYLIB_SDK_DIR}/lib")
+        endif()
+    elseif(APPLE)
+        if(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.a")
+            add_library(raylib STATIC IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.a"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+            target_link_libraries(raylib INTERFACE
+                "-framework Cocoa" "-framework IOKit" "-framework CoreVideo" "-framework OpenGL")
+        elseif(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.dylib")
+            add_library(raylib SHARED IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.dylib"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+            file(COPY "${RAYLIB_SDK_DIR}/lib/libraylib.dylib" DESTINATION "${CMAKE_BINARY_DIR}/bin")
+            file(COPY "${RAYLIB_SDK_DIR}/lib/libraylib.dylib" DESTINATION "${CMAKE_BINARY_DIR}/lib")
+            target_link_libraries(raylib INTERFACE
+                "-framework Cocoa" "-framework IOKit" "-framework CoreVideo" "-framework OpenGL")
+        else()
+            message(FATAL_ERROR "Could not find libraylib.a or libraylib.dylib in ${RAYLIB_SDK_DIR}/lib")
+        endif()
     else()
-        message(FATAL_ERROR "Could not find libraylib.a or libraylib.so in ${RAYLIB_SDK_DIR}/lib")
+        if(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.a")
+            add_library(raylib STATIC IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.a"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+            target_link_libraries(raylib INTERFACE m pthread dl GL rt X11)
+        elseif(EXISTS "${RAYLIB_SDK_DIR}/lib/libraylib.so")
+            add_library(raylib SHARED IMPORTED GLOBAL)
+            set_target_properties(raylib PROPERTIES
+                IMPORTED_LOCATION "${RAYLIB_SDK_DIR}/lib/libraylib.so"
+                INTERFACE_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${RAYLIB_SDK_DIR}/include"
+            )
+            target_link_libraries(raylib INTERFACE m pthread dl GL rt X11)
+        else()
+            message(FATAL_ERROR "Could not find libraylib.a or libraylib.so in ${RAYLIB_SDK_DIR}/lib")
+        endif()
     endif()
+else()
+    message(STATUS "Raylib SDK not found at ${RAYLIB_SDK_DIR}; building Raylib 6.0 from source via FetchContent...")
+    include(FetchContent)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_GAMES    OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        raylib
+        GIT_REPOSITORY https://github.com/raysan5/raylib.git
+        GIT_TAG        6.0
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(raylib)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -172,6 +227,8 @@ if(WIN32)
         set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/lib")
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
         set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/win-arm64/native")
+    elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/win-x86/native")
     else()
         set(ORT_LIB_DIR "${ONNXRUNTIME_DIR}/runtimes/win-x64/native")
     endif()
@@ -210,7 +267,9 @@ else()
         INTERFACE_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
         INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${ORT_INCLUDE_DIR}"
     )
-    target_link_libraries(onnxruntime INTERFACE pthread dl)
+    if(NOT APPLE)
+        target_link_libraries(onnxruntime INTERFACE pthread dl)
+    endif()
     if(ORT_SO_FILES)
         file(COPY ${ORT_SO_FILES} DESTINATION "${CMAKE_BINARY_DIR}/lib")
         file(COPY ${ORT_SO_FILES} DESTINATION "${CMAKE_BINARY_DIR}/bin")
