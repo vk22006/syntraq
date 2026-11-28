@@ -290,4 +290,4 @@ SyntraQ is strictly a simulation and research platform—it has **no real-world 
 
 ## License
 
-Released under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for full terms.
+Released under the **MIT** license — see [LICENSE](LICENSE) for full terms.
