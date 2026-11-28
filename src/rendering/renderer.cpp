@@ -64,7 +64,6 @@ std::string resolve_asset_path(const std::string& rel_path) {
 // ── Palette ───────────────────────────────────────────────────────────────────
 
 namespace pal {
-    constexpr Color bg              = {  14,  16,  22, 255 };
     constexpr Color grid_line       = {  24,  28,  38, 160 };
     constexpr Color road_edge       = {  54,  62,  80, 255 };
     constexpr Color road_fill       = {  32,  36,  48, 255 };
