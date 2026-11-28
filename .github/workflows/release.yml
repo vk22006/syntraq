@@ -1,0 +1,351 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag override (optional for manual run)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+env:
+  BUILD_TYPE: Release
+  RAYLIB_VERSION: "6.0"
+  ONNXRUNTIME_VERSION: "1.31.0"
+  ONNXRUNTIME_X86_VERSION: "1.16.3"
+
+jobs:
+  # ── Build & Package: Windows (x64, x86, ARM64) ───────────────────────────
+  package-windows:
+    name: Package Windows (${{ matrix.arch_label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_label: win64
+            runner: windows-latest
+            msvc_arch: x64
+            ort_rid: win-x64
+            ort_ver: "1.31.0"
+            raylib_url_suffix: "win64_msvc16.zip"
+          - arch_label: win32-x86
+            runner: windows-latest
+            msvc_arch: x86
+            ort_rid: win-x86
+            ort_ver: "1.16.3"
+            raylib_url_suffix: "win32_msvc16.zip"
+          - arch_label: win-arm64
+            runner: windows-11-arm
+            msvc_arch: arm64
+            ort_rid: win-arm64
+            ort_ver: "1.31.0"
+            raylib_url_suffix: ""
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC (${{ matrix.msvc_arch }})
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc_arch }}
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Fetch Raylib SDK
+        shell: pwsh
+        run: |
+          $suffix = "${{ matrix.raylib_url_suffix }}"
+          if ($suffix -ne "") {
+            $ver = "${{ env.RAYLIB_VERSION }}"
+            $url = "https://github.com/raysan5/raylib/releases/download/$ver/raylib-${ver}_$suffix"
+            try {
+              Invoke-WebRequest -Uri $url -OutFile raylib.zip
+              Expand-Archive raylib.zip -DestinationPath raylib_sdk
+              $sdkPath = (Get-ChildItem raylib_sdk -Directory | Select-Object -First 1).FullName -replace '\\', '/'
+              "RAYLIB_SDK_DIR=$sdkPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              return
+            } catch {
+              Write-Host "Prebuilt Raylib archive unavailable for ${{ matrix.arch_label }}; building from source."
+            }
+          }
+          "RAYLIB_SDK_DIR=none" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Fetch ONNX Runtime (${{ matrix.ort_rid }})
+        shell: pwsh
+        run: |
+          $ver = "${{ matrix.ort_ver }}"
+          $rid = "${{ matrix.ort_rid }}"
+          $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$ver"
+          Invoke-WebRequest -Uri $url -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort_nupkg
+          New-Item -ItemType Directory -Force -Path ort_sdk/include, ort_sdk/lib | Out-Null
+          $hdr = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime_cxx_api.h" -Recurse | Select-Object -First 1
+          if (-not $hdr) { throw "Missing onnxruntime_cxx_api.h" }
+          Copy-Item -Recurse "$($hdr.DirectoryName)/*" ort_sdk/include/
+          $lib = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.lib" -Recurse | Where-Object { $_.FullName -match $rid } | Select-Object -First 1
+          $dll = Get-ChildItem -Path ort_nupkg -Filter "onnxruntime.dll" -Recurse | Where-Object { $_.FullName -match $rid } | Select-Object -First 1
+          if (-not $lib -or -not $dll) { throw "Missing $rid ONNX Runtime binaries" }
+          Copy-Item "$($lib.DirectoryName)/*" ort_sdk/lib/
+          if ($dll.DirectoryName -ne $lib.DirectoryName) { Copy-Item $dll.FullName ort_sdk/lib/ }
+          $ortPath = (Resolve-Path ort_sdk).Path -replace '\\', '/'
+          "ONNXRUNTIME_DIR=$ortPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure & Build (Release)
+        shell: pwsh
+        run: |
+          cmake -B build `
+                -G Ninja `
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} `
+                -DRAYLIB_SDK_DIR="$env:RAYLIB_SDK_DIR" `
+                -DONNXRUNTIME_DIR="$env:ONNXRUNTIME_DIR"
+          cmake --build build --parallel
+
+      - name: Run Test Suite
+        working-directory: build
+        shell: pwsh
+        run: ctest --output-on-failure --timeout 60
+
+      - name: Package Release Executables
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag_name }}" }
+          $pkgName = "syntraq-$tag-${{ matrix.arch_label }}"
+          $distDir = "dist/$pkgName"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+
+          $exes = @(
+            "syntraq.exe",
+            "syntraq_run_reproducible_experiments.exe",
+            "syntraq_experiments.exe",
+            "syntraq_generate_dataset.exe",
+            "syntraq_bench_performance.exe",
+            "syntraq_benchmarks.exe",
+            "syntraq_compare_controllers.exe",
+            "syntraq_compare_routing.exe",
+            "syntraq_compare_network_coordination.exe",
+            "syntraq_compare_emergency_priority.exe"
+          )
+          foreach ($e in $exes) {
+            if (Test-Path "build/bin/$e") { Copy-Item "build/bin/$e" $distDir }
+          }
+          Copy-Item "build/bin/*.dll" $distDir -ErrorAction SilentlyContinue
+          if (Test-Path "assets")  { Copy-Item -Recurse "assets"  "$distDir/assets" }
+          if (Test-Path "models")  { Copy-Item -Recurse "models"  "$distDir/models" }
+          if (Test-Path "configs") { Copy-Item -Recurse "configs" "$distDir/configs" }
+          Copy-Item "README.md", "LICENSE" $distDir
+
+          Compress-Archive -Path "$distDir/*" -DestinationPath "dist/$pkgName.zip"
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.arch_label }}
+          path: dist/*.zip
+
+  # ── Build & Package: Linux x64 ───────────────────────────────────────────
+  package-linux:
+    name: Package Linux (x64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            unzip \
+            gcc-14 g++-14 \
+            libgl1-mesa-dev libglu1-mesa-dev \
+            libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev libxext-dev \
+            libasound2-dev
+
+      - name: Fetch Raylib SDK
+        run: |
+          VER="${{ env.RAYLIB_VERSION }}"
+          URL="https://github.com/raysan5/raylib/releases/download/$VER/raylib-${VER}_linux_amd64.tar.gz"
+          curl -fL "$URL" -o raylib.tar.gz
+          mkdir raylib_sdk
+          tar -xzf raylib.tar.gz -C raylib_sdk
+          SDK_PATH=$(ls -d raylib_sdk/*/ | head -1)
+          echo "RAYLIB_SDK_DIR=${SDK_PATH%/}" >> $GITHUB_ENV
+
+      - name: Fetch ONNX Runtime (linux-x64)
+        run: |
+          VER="${{ env.ONNXRUNTIME_VERSION }}"
+          URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
+          curl -fL "$URL" -o ort.zip
+          mkdir -p ort_nupkg ort_sdk/include ort_sdk/lib
+          unzip -q ort.zip -d ort_nupkg
+          HDR_FILE=$(find ort_nupkg -name 'onnxruntime_cxx_api.h' | head -n 1)
+          SO_FILE=$(find ort_nupkg -path '*linux-x64*' -name 'libonnxruntime.so*' | head -n 1)
+          cp -r "$(dirname "$HDR_FILE")"/* ort_sdk/include/
+          cp -a "$(dirname "$SO_FILE")"/* ort_sdk/lib/
+          ACTUAL_SO=$(basename "$(ls ort_sdk/lib/libonnxruntime.so* | head -n 1)")
+          if [ ! -e ort_sdk/lib/libonnxruntime.so ]; then ln -sf "$ACTUAL_SO" ort_sdk/lib/libonnxruntime.so; fi
+          SONAME=$(readelf -d "ort_sdk/lib/$ACTUAL_SO" | sed -n 's/.*SONAME.*\[\(.*\)\].*/\1/p' | head -n 1 || true)
+          if [ -n "$SONAME" ] && [ ! -e "ort_sdk/lib/$SONAME" ]; then ln -sf "$ACTUAL_SO" "ort_sdk/lib/$SONAME"; fi
+          echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
+
+      - name: Configure & Build (Release)
+        run: |
+          cmake -B build \
+                -G Ninja \
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+                -DRAYLIB_SDK_DIR="${RAYLIB_SDK_DIR}" \
+                -DONNXRUNTIME_DIR="${ONNXRUNTIME_DIR}" \
+                -DCMAKE_C_COMPILER=gcc-14 \
+                -DCMAKE_CXX_COMPILER=g++-14
+          cmake --build build --parallel
+
+      - name: Run Test Suite
+        working-directory: build
+        run: |
+          export LD_LIBRARY_PATH="${ONNXRUNTIME_DIR}/lib:$PWD/lib:$PWD/bin:$LD_LIBRARY_PATH"
+          ctest --output-on-failure --timeout 60
+
+      - name: Package Release Executables
+        run: |
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag_name }}}"
+          PKG_NAME="syntraq-${TAG}-linux-x64"
+          DIST_DIR="dist/${PKG_NAME}"
+          mkdir -p "${DIST_DIR}"
+
+          for bin in syntraq syntraq_run_reproducible_experiments syntraq_experiments \
+                     syntraq_generate_dataset syntraq_bench_performance syntraq_benchmarks \
+                     syntraq_compare_controllers syntraq_compare_routing \
+                     syntraq_compare_network_coordination syntraq_compare_emergency_priority; do
+            if [ -f "build/bin/${bin}" ]; then cp "build/bin/${bin}" "${DIST_DIR}/"; fi
+          done
+          cp -a build/bin/libonnxruntime* "${DIST_DIR}/" 2>/dev/null || true
+          cp -r assets models configs "${DIST_DIR}/" 2>/dev/null || true
+          cp README.md LICENSE "${DIST_DIR}/"
+          tar -czf "dist/${PKG_NAME}.tar.gz" -C dist "${PKG_NAME}"
+
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: dist/*.tar.gz
+
+  # ── Build & Package: macOS ───────────────────────────────────────────────
+  package-macos:
+    name: Package macOS
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Fetch Raylib SDK
+        run: |
+          VER="${{ env.RAYLIB_VERSION }}"
+          URL="https://github.com/raysan5/raylib/releases/download/$VER/raylib-${VER}_macos.tar.gz"
+          if curl -fL "$URL" -o raylib.tar.gz; then
+            mkdir -p raylib_sdk
+            tar -xzf raylib.tar.gz -C raylib_sdk
+            SDK_PATH=$(ls -d raylib_sdk/*/ | head -1)
+            echo "RAYLIB_SDK_DIR=${SDK_PATH%/}" >> $GITHUB_ENV
+          else
+            echo "RAYLIB_SDK_DIR=none" >> $GITHUB_ENV
+          fi
+
+      - name: Fetch ONNX Runtime (macOS)
+        run: |
+          VER="${{ env.ONNXRUNTIME_VERSION }}"
+          URL="https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$VER"
+          curl -fL "$URL" -o ort.zip
+          mkdir -p ort_nupkg ort_sdk/include ort_sdk/lib
+          unzip -q ort.zip -d ort_nupkg
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ]; then RID="osx-arm64"; else RID="osx-x64"; fi
+          HDR_FILE=$(find ort_nupkg -name 'onnxruntime_cxx_api.h' | head -n 1)
+          DYLIB_FILE=$(find ort_nupkg -path "*${RID}*" -name 'libonnxruntime*.dylib' | head -n 1)
+          if [ -z "$DYLIB_FILE" ]; then
+            DYLIB_FILE=$(find ort_nupkg -path '*osx*' -name 'libonnxruntime*.dylib' | head -n 1)
+          fi
+          cp -r "$(dirname "$HDR_FILE")"/* ort_sdk/include/
+          cp -a "$(dirname "$DYLIB_FILE")"/* ort_sdk/lib/
+          ACTUAL_DYLIB=$(basename "$(ls ort_sdk/lib/libonnxruntime*.dylib | head -n 1)")
+          if [ ! -e ort_sdk/lib/libonnxruntime.dylib ]; then ln -sf "$ACTUAL_DYLIB" ort_sdk/lib/libonnxruntime.dylib; fi
+          echo "ONNXRUNTIME_DIR=$PWD/ort_sdk" >> $GITHUB_ENV
+
+      - name: Configure & Build (Release)
+        run: |
+          cmake -B build \
+                -G Ninja \
+                -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+                -DRAYLIB_SDK_DIR="${RAYLIB_SDK_DIR}" \
+                -DONNXRUNTIME_DIR="${ONNXRUNTIME_DIR}"
+          cmake --build build --parallel
+
+      - name: Run Test Suite
+        working-directory: build
+        run: |
+          export DYLD_LIBRARY_PATH="${ONNXRUNTIME_DIR}/lib:$PWD/lib:$PWD/bin:$DYLD_LIBRARY_PATH"
+          ctest --output-on-failure --timeout 60
+
+      - name: Package Release Executables
+        run: |
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag_name }}}"
+          ARCH=$(uname -m)
+          PKG_NAME="syntraq-${TAG}-macos-${ARCH}"
+          DIST_DIR="dist/${PKG_NAME}"
+          mkdir -p "${DIST_DIR}"
+
+          for bin in syntraq syntraq_run_reproducible_experiments syntraq_experiments \
+                     syntraq_generate_dataset syntraq_bench_performance syntraq_benchmarks \
+                     syntraq_compare_controllers syntraq_compare_routing \
+                     syntraq_compare_network_coordination syntraq_compare_emergency_priority; do
+            if [ -f "build/bin/${bin}" ]; then cp "build/bin/${bin}" "${DIST_DIR}/"; fi
+          done
+          cp -a build/bin/libonnxruntime*.dylib "${DIST_DIR}/" 2>/dev/null || true
+          cp -a build/bin/libraylib*.dylib "${DIST_DIR}/" 2>/dev/null || true
+          cp -r assets models configs "${DIST_DIR}/" 2>/dev/null || true
+          cp README.md LICENSE "${DIST_DIR}/"
+          tar -czf "dist/${PKG_NAME}.tar.gz" -C dist "${PKG_NAME}"
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/*.tar.gz
+
+  # ── Draft GitHub Release with Built Executables ──────────────────────────
+  draft-release:
+    name: Draft GitHub Release
+    needs: [ package-windows, package-linux, package-macos ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Built Release Archives
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create Draft Release with Auto-Generated Notes & Binaries
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          name: "SyntraQ ${{ github.ref_name }}"
+          files: release-assets/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
