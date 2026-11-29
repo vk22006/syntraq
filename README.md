@@ -261,6 +261,12 @@ SyntraQ is strictly a simulation and research platform—it has **no real-world 
 
 ---
 
+## Contributing
+
+We welcome all kinds of contributions to this project — from bug reports and documentation to new controllers, routing strategies, and performance improvements! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
+---
+
 ## License
 
 Released under the **MIT** license — see [LICENSE](LICENSE) for full terms.

@@ -261,6 +261,12 @@ SyntraQ merupakan **platform riset dan simulasi**—proyek ini tidak memiliki an
 
 ---
 
+## Berkontribusi (Contributing)
+
+Kami menyambut semua bentuk kontribusi untuk proyek ini — mulai dari laporan bug dan perbaikan dokumentasi hingga kontroler baru, strategi routing, dan peningkatan performa! Lihat [CONTRIBUTING.md](../CONTRIBUTING.md) untuk memulai.
+
+---
+
 ## Lisensi
 
 Dirilis di bawah lisensi **MIT** — lihat [LICENSE](../LICENSE) untuk detail lengkap.
