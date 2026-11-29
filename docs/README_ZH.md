@@ -1,4 +1,8 @@
-# SyntraQ：AI 驱动的城市交通仿真与优化引擎
+<div align="center">
+<img src="../assets/syntraq_banner.png" alt="SyntraQ Logo"/>
+<h1>SyntraQ</h1>
+
+**AI 驱动的城市交通仿真与优化引擎**
 
 [English](../README.md) | [தமிழ்](README_TA.md) | 简体中文 | [हिन्दी](README_HI.md) | [Bahasa Indonesia](README_ID.md)
 
@@ -7,7 +11,8 @@
 [![Build](https://img.shields.io/badge/Build-CMake%20%2B%20Ninja-064F8C?logo=cmake)](../CMakeLists.txt)
 [![CI](https://img.shields.io/badge/CI-Linux%20%7C%20Win%20x64%2Fx86%2FARM64%20%7C%20macOS-2ea44f?logo=githubactions)](../.github/workflows/ci.yml)
 [![Sanitizers](https://img.shields.io/badge/Sanitizers-ASan%20%2B%20UBSan-success)](../.github/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](../LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
+</div>
 
 **SyntraQ 是什么：** 一个基于 **C++20** 开发的确定性城市交通仿真与优化引擎，支持无头（headless）批处理运行，集成了 **Raylib 6.0 + Dear ImGui** 实时可视化界面、**PyTorch** 机器学习/强化学习训练流水线，以及原生的 **ONNX Runtime** C++ 推理能力。
 

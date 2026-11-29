@@ -11,7 +11,7 @@ English | [தமிழ்](docs/README_TA.md) | [简体中文](docs/README_ZH.m
 [![Build](https://img.shields.io/badge/Build-CMake%20%2B%20Ninja-064F8C?logo=cmake)](CMakeLists.txt)
 [![CI](https://img.shields.io/badge/CI-Linux%20%7C%20Win%20x64%2Fx86%2FARM64%20%7C%20macOS-2ea44f?logo=githubactions)](.github/workflows/ci.yml)
 [![Sanitizers](https://img.shields.io/badge/Sanitizers-ASan%20%2B%20UBSan-success)](.github/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 </div>
 
 **What SyntraQ Is:** A deterministic, headless-capable **C++20** urban traffic simulation and optimization engine with **Raylib 6.0 + Dear ImGui** real-time visualization, **PyTorch** ML/RL training pipelines, and native **ONNX Runtime** C++ inference.

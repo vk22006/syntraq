@@ -1,4 +1,8 @@
-# SyntraQ : AI-आधारित शहरी ट्रैफ़िक सिमुलेशन और ऑप्टिमाइज़ेशन इंजन
+<div align="center">
+<img src="../assets/syntraq_banner.png" alt="SyntraQ Logo"/>
+<h1>SyntraQ</h1>
+
+**AI-आधारित शहरी ट्रैफ़िक सिमुलेशन और ऑप्टिमाइज़ेशन इंजन**
 
 [English](../README.md) | [தமிழ்](README_TA.md) | [简体中文](README_ZH.md) | हिन्दी | [Bahasa Indonesia](README_ID.md)
 
@@ -7,7 +11,8 @@
 [![Build](https://img.shields.io/badge/Build-CMake%20%2B%20Ninja-064F8C?logo=cmake)](../CMakeLists.txt)
 [![CI](https://img.shields.io/badge/CI-Linux%20%7C%20Win%20x64%2Fx86%2FARM64%20%7C%20macOS-2ea44f?logo=githubactions)](../.github/workflows/ci.yml)
 [![Sanitizers](https://img.shields.io/badge/Sanitizers-ASan%20%2B%20UBSan-success)](../.github/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](../LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
+</div>
 
 **SyntraQ क्या है:** यह **C++20** में बना एक deterministic और headless-capable शहरी ट्रैफ़िक सिमुलेशन और ऑप्टिमाइज़ेशन इंजन है। इसमें **Raylib 6.0 + Dear ImGui** का रियल-टाइम विज़ुअलाइज़ेशन, **PyTorch** ML/RL ट्रेनिंग पाइपलाइन और नेटिव **ONNX Runtime** C++ इंफ़रेंस शामिल है।
 
