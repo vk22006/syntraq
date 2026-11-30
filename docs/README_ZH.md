@@ -14,11 +14,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
 </div>
 
-**SyntraQ 是什么：** 一个基于 **C++20** 开发的确定性城市交通仿真与优化引擎，支持无头（headless）批处理运行，集成了 **Raylib 6.0 + Dear ImGui** 实时可视化界面、**PyTorch** 机器学习/强化学习训练流水线，以及原生的 **ONNX Runtime** C++ 推理能力。
+**辛特拉Q 是什么：** 一个基于 **C++20** 开发的确定性城市交通仿真与优化引擎，支持无头（headless）批处理运行，集成了 **Raylib 6.0 + Dear ImGui** 实时可视化界面、**PyTorch** 机器学习/强化学习训练流水线，以及原生的 **ONNX Runtime** C++ 推理能力。
 
 ![SyntraQ Live Simulation Demo](syntraq_demo.gif)
 
-**项目亮点：** 真实的城市道路网络存在复杂的耦合反馈——信号相位切换会引发车流激波，排队溢出（spillback）会锁死上游路口，静态 GPS 路径会把车辆不断导流至拥堵瓶颈，特种急救车辆也常被困在红灯前。SyntraQ 将经典交通信号控制（`FixedTime`、基于排队的 `Adaptive`、区域绿波协调）、Double DQN 强化学习、动态拥堵感知路由以及应急优先走廊统一在一个可严格复现的多随机种子测试平台中，并实现了每秒数百万次车辆更新的吞吐性能。
+**项目亮点：** 真实的城市道路网络存在复杂的耦合反馈——信号相位切换会引发车流激波，排队溢出（spillback）会锁死上游路口，静态 GPS 路径会把车辆不断导流至拥堵瓶颈，特种急救车辆也常被困在红灯前。辛特拉Q 将经典交通信号控制（`FixedTime`、基于排队的 `Adaptive`、区域绿波协调）、Double DQN 强化学习、动态拥堵感知路由以及应急优先走廊统一在一个可严格复现的多随机种子测试平台中，并实现了每秒数百万次车辆更新的吞吐性能。
 
 **技术栈：** `C++20` · `CMake + Ninja` · `Raylib 6.0` · `Dear ImGui` · `PyTorch` · `Gymnasium (ctypes C ABI)` · `ONNX Runtime (C++ API)` · `GoogleTest` · `Pandas / SciPy / Matplotlib` · `GitHub Actions (ASan + UBSan)`
 
@@ -232,7 +232,7 @@ GitHub Actions（[`ci.yml`](../.github/workflows/ci.yml)）在 **Linux (GCC-14)*
 
 ## 已知局限性
 
-SyntraQ 定位为**纯研究与算法评估仿真平台**，不具备真实道路信号机硬件接口或实时路侧传感器接入能力，不可用于实际交通设施控制：
+辛特拉Q 定位为**纯研究与算法评估仿真平台**，不具备真实道路信号机硬件接口或实时路侧传感器接入能力，不可用于实际交通设施控制：
 
 - **单路口 RL 泛化边界：** `models/traffic_signal_dqn.onnx` 仅在孤立四岔路口的中等流量下训练，观测空间不包含邻近路口协同信息；直接部署至 12 路口的 `4×3` 路网时表现低于 `Coordinated` 和 `Adaptive`。
 - **JSON 配置解析占位：** [`Config::from_file`](../src/core/config.cpp) 目前仅回退到默认 `Config{}`；请通过 CLI 参数或 `ExperimentConfig` 传入自定义配置。
