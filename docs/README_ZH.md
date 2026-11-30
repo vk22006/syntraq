@@ -1,6 +1,6 @@
 <div align="center">
-<img src="../assets/syntraq_banner.png" alt="SyntraQ Logo"/>
-<h1>SyntraQ</h1>
+<img src="../assets/syntraq_banner_zh.png" alt="SyntraQ Logo"/>
+<h1>辛特拉Q</h1>
 
 **AI 驱动的城市交通仿真与优化引擎**
 
