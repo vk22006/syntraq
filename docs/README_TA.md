@@ -1,6 +1,6 @@
 <div align="center">
-<img src="../assets/syntraq_banner.png" alt="SyntraQ Logo"/>
-<h1>SyntraQ</h1>
+<img src="../assets/syntraq_banner_ta.png" alt="SyntraQ Logo"/>
+<h1>சிந்த்ராQ</h1>
 
 **AI அடிப்படையிலான நகர்ப்புற போக்குவரத்து சிமுலேஷன் & மேம்படுத்தல் இயந்திரம்**
 

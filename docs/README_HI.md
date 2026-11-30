@@ -1,6 +1,6 @@
 <div align="center">
-<img src="../assets/syntraq_banner.png" alt="SyntraQ Logo"/>
-<h1>SyntraQ</h1>
+<img src="../assets/syntraq_banner_hi.png" alt="SyntraQ Logo"/>
+<h1>सिंट्राQ</h1>
 
 **AI-आधारित शहरी ट्रैफ़िक सिमुलेशन और ऑप्टिमाइज़ेशन इंजन**
 
